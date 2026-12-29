@@ -70,6 +70,8 @@ export async function open(page, url) {
   await lettered(page);
   for (const ms of [200, 1500, 1300]) { await pass(page, ms); await page.evaluate(() => {}); }
 }
+// Holds every CSS fade at its start until creep moves it, however slow this machine is
+export const halt = page => page.addStyleTag({content: '*{animation-play-state:paused!important}'});
 // Moves the page's clock and its CSS fades forward together, in small steps, so a fade can be photographed halfway
 export async function creep(page, ms) {
   for (let left = ms; left > 0; left -= 50) {

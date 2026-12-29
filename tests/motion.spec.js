@@ -2,7 +2,7 @@
 import {test, expect} from '@playwright/test';
 import {resolve} from 'node:path';
 import {PNG} from 'pngjs';
-import {SHAPES, serve, freeze, open, pass, creep, lettered} from './site.js';
+import {SHAPES, serve, freeze, open, pass, creep, halt, lettered} from './site.js';
 
 let site; test.beforeAll(async () => { site = await serve(resolve(process.env.SITE || '..')); }); test.afterAll(() => site.close());
 // A picture as a small grid of average colours, so grass blades don't matter but a blink or a jump does
@@ -18,7 +18,7 @@ for (const shape of ['laptop', 'phone']) test.describe(shape, () => {
   test('loading never pops: every tenth of a second is a small step', async ({page}) => {
     let arrive; const wait = new Promise(r => arrive = r); await page.route('**/kit.js', async route => { await wait; await route.continue(); });
     await freeze(page, {blind: true}); await page.goto(site.url, {waitUntil: 'commit'}); await page.locator('h1').waitFor({state: 'attached'}); await lettered(page);
-    const film = [await glance(page)]; await page.evaluate(() => { window.blind = false; }); arrive(); await page.waitForLoadState('load'); await lettered(page); await pass(page, 34, {draw: true}); film.push(await glance(page));
+    const film = [await glance(page)]; await halt(page); await page.evaluate(() => { window.blind = false; }); arrive(); await page.waitForLoadState('load'); await lettered(page); await pass(page, 34, {draw: true}); film.push(await glance(page));
     for (let i = 0; i < 65; i++) { await creep(page, 100); film.push(await glance(page)); }
     const steps = film.slice(1).map((f, i) => apart(f, film[i])), whole = steps.reduce((a, b) => a + b), most = Math.max(...steps), at = steps.indexOf(most);
     expect(most, `the biggest step is ${most.toFixed(1)} of 255, at ${at ? at * 100 + ' ms' : 'the first picture'}, out of ${whole.toFixed(1)} for the whole load`).toBeLessThan(6);

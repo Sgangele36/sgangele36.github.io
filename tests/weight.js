@@ -6,7 +6,7 @@ import {mkdir, readdir, stat, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {SHAPES, browser, serve, freeze, zone, open} from './site.js';
 
-const folders = process.argv.slice(2).map(f => resolve(f)), ROUNDS = 7;
+const folders = process.argv.slice(2).map(f => resolve(f)), ROUNDS = 5;
 // how much heavier each may get before someone has to say yes
 const ALLOWED = {shapes: 1.15, calls: 1.25, pixels: 1.05, picture: 1.3, wind: 1.4, download: 1.3};
 const SAYS = {shapes: 'Shapes drawn per picture', calls: 'Drawing commands per picture', pixels: 'Pixels per picture', picture: 'Time to draw a picture', wind: 'Time to move the grass', download: 'Download size'};

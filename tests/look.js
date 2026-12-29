@@ -5,7 +5,7 @@ import {availableParallelism} from 'node:os';
 import {resolve} from 'node:path';
 import {PNG} from 'pngjs';
 import pixelmatch from 'pixelmatch';
-import {SHAPES, HOURS, FLOWERS, ROCK, browser, serve, freeze, zone, open, pass, creep, lettered, flower, item, middle} from './site.js';
+import {SHAPES, HOURS, FLOWERS, ROCK, browser, serve, freeze, zone, open, pass, creep, halt, lettered, flower, item, middle} from './site.js';
 
 const [before, after] = process.argv.slice(2), only = process.env.ONLY, OUT = 'results/look';
 const LIMIT = 10; // pixels that may differ before a picture counts as changed. Two runs of the same page differ by 0.
@@ -28,12 +28,12 @@ for (const shape in SHAPES) {
   if (shape !== 'sideways') scene(`${shape}, loading`, shape, async (page, url, take) => {
     let arrive; const wait = new Promise(r => arrive = r); await page.route('**/kit.js', async route => { await wait; await route.continue(); });
     await page.goto(url, {waitUntil: 'commit'}); await page.locator('h1').waitFor({state: 'attached'}); await lettered(page);
-    await take(' 1 first colours', midway); await page.evaluate(() => { window.blind = false; }); arrive(); await page.waitForLoadState('load'); await lettered(page); await pass(page, 34, {draw: true});
+    await take(' 1 first colours', midway); await halt(page); await page.evaluate(() => { window.blind = false; }); arrive(); await page.waitForLoadState('load'); await lettered(page); await pass(page, 34, {draw: true});
     let at = 0; for (const [i, ms] of [400, 800, 1300, 2000, 2800, 3600, 5000, 6500].entries()) { await creep(page, ms - at); at = ms; await take(` ${i + 2} after ${ms} ms`, midway); }
   });
   // Turning the phone. The clock stands still, so the first picture is the very first one after the turn.
   if (shape !== 'laptop') scene(`${shape}, turned`, shape, async (page, url, take) => {
-    await open(page, url); await pass(page, 34, {draw: true}); await page.evaluate(() => { window.blind = false; }); await page.setViewportSize(turned(SHAPES[shape])); await settled(page); await creep(page, 0);
+    await open(page, url); await halt(page); await pass(page, 34, {draw: true}); await page.evaluate(() => { window.blind = false; }); await page.setViewportSize(turned(SHAPES[shape])); await settled(page); await creep(page, 0);
     await take(' 1 at once', midway); let at = 0; for (const [i, ms] of [300, 1500].entries()) { await creep(page, ms - at); at = ms; await pass(page, 0, {draw: true}); await take(` ${i + 2} after ${ms} ms`, midway); }
   });
 }
