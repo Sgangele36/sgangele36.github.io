@@ -2,14 +2,46 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sahil Gangele</title>
-<style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #123b48; color: #fdf6dc; font-family: Georgia, serif; }
-  h1 { font-weight: 400; font-size: clamp(2rem, 7vw, 4rem); margin: 1rem; text-align: center; }
-</style>
+<link rel="canonical" href="https://sahilgangele.me/">
+<meta name="theme-color" content="#1d4d41">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cg fill=%27%236440fa%27%3E%3Cellipse cx=%2716%27 cy=%278%27 rx=%275%27 ry=%277%27/%3E%3Cellipse cx=%2716%27 cy=%2724%27 rx=%275%27 ry=%277%27/%3E%3Cellipse cx=%278%27 cy=%2716%27 rx=%277%27 ry=%275%27/%3E%3Cellipse cx=%2724%27 cy=%2716%27 rx=%277%27 ry=%275%27/%3E%3C/g%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%274%27 fill=%27%23ffd27a%27/%3E%3C/svg%3E">
+<meta name="description" content="Sahil builds iOS apps in Washington, D.C.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<h1>Sahil Gangele</h1>
+<main class="low">
+  <canvas aria-hidden="true"></canvas>
+  <section>
+    <h1>Hi, I’m Sahil</h1>
+    <p>I build iOS apps in Washington, D.C. <span>Take a look around.</span></p>
+  </section>
+</main>
+<script src="kit.js"></script>
+<script src="flowers.js"></script>
+<script src="sway.js"></script>
+<script src="field-flowers.js"></script>
+<script src="trees.js"></script>
+<script src="things.js"></script>
+<script src="valley.js"></script>
+<script src="field.js"></script>
+<script>
+// Words on a shaded brow, with the whole lit valley and its round hill laid out beyond.
+field({
+  grove: valley,
+  rustle: [1, 11, 2.6, .5], // how far leaves give way, how fast they jiggle, how fast they settle, how much they twist
+  rock: {spot: [.52, 3.6, .84], spotS: [.4, 4.9, .84], pick: {work: 'satchel', book: 'stitched', letter: 'wax'}},
+  land: [.7, 1.4, 0, 7.6, 6.6, .05, 17, .5], dark: .85, more: 3.6, lush: .6, low: .66, tall: .5, eye: 2.3, hill: [-9, 50, 13, 6.4], hillS: [-6, 50, 11, 6.4], hill2: [30, 72, 20, 5], seed: 71, horizon: .27, horizonS: .27, sun: {morning: [.42, .3], evening: [.36, .15], night: [.1, .4]},
+  spots: [[.12, 5.6], [.46, 4.9], [.78, 5.5]], spotsS: [[-.5, 7], [.08, 6], [.6, 7]], trees: []
+});
+// Without 3D graphics there are no flowers or rock, so their links become plain text.
+if (!document.querySelector('.thing')) {
+  const p = document.createElement('p'); p.style.marginTop = '.6em';
+  for (const l of [...COMPANIES, ...Object.values(LINKS)]) { const a = document.createElement('a'); a.textContent = l.name; a.href = l.url || 'mailto:' + l.mail.join('@'); p.append(a, ' \u00a0 '); }
+  document.querySelector('section').append(p);
+  document.querySelectorAll('.bloom').forEach(b => b.remove());
+}
+</script>
 </body>
 </html>
