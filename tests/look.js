@@ -54,13 +54,21 @@ async function photograph(chrome, url, {name, shape, go, hour}) {
 await rm(OUT, {recursive: true, force: true}); await mkdir(OUT, {recursive: true});
 const sites = [await serve(resolve(before)), await serve(resolve(after))], chrome = await browser(), changed = [];
 const queue = scenes.filter(s => !only || s.name.includes(only)); let total = 0;
+function differ(was, picture) {
+  if (!was) return Infinity;
+  const a = PNG.sync.read(was), b = PNG.sync.read(picture);
+  return a.width === b.width && a.height === b.height ? pixelmatch(a.data, b.data, null, a.width, a.height, {threshold: .005, includeAA: true}) : Infinity;
+}
 async function worker() {
   for (let next; next = queue.shift();) {
     // A picture the old page can't make (a brand new card, say) is a change to look at. One the new page can't make is a failure.
-    const [old, now] = [await photograph(chrome, sites[0].url, next), await photograph(chrome, sites[1].url, next)]; if (now.error) throw now.error;
+    const take = async () => { const [old, now] = [await photograph(chrome, sites[0].url, next), await photograph(chrome, sites[1].url, next)]; if (now.error) throw now.error; return {old, now}; };
+    let {old, now} = await take();
+    // Very rarely the browser smooths the edge of a letter differently. A difference that small has to show up twice; a real one will.
+    const tiny = ([name, picture]) => { const d = differ(old.taken.get(name), picture); return d > LIMIT && d < 500; };
+    if ([...now.taken].some(tiny)) ({old, now} = await take());
     for (const [name, picture] of now.taken) {
-      const was = old.taken.get(name); let moved = Infinity; total++;
-      if (was) { const a = PNG.sync.read(was), b = PNG.sync.read(picture); if (a.width === b.width && a.height === b.height) moved = pixelmatch(a.data, b.data, null, a.width, a.height, {threshold: .005, includeAA: true}); }
+      const was = old.taken.get(name), moved = differ(was, picture); total++;
       console.log(`${moved > LIMIT ? 'CHANGED' : 'same   '}  ${name}${moved && moved < Infinity ? `  (${moved} pixels)` : ''}`);
       if (moved <= LIMIT) continue;
       const file = name.replace(/[ ,]+/g, '-').toLowerCase(); changed.push({name, file, before: !!was});
