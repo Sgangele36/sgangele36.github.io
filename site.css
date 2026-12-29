@@ -15,8 +15,8 @@ section{position:relative;pointer-events:none}
 .waking canvas,.waking h1,.waking section p,.waking section span{opacity:0}
 .waking.awake canvas{opacity:1;animation:wake 1.3s cubic-bezier(.4,0,.3,1) backwards}
 .waking.words h1,.waking.words section p,.waking.words section span{opacity:1;animation:settle .9s cubic-bezier(.25,.6,.3,1) backwards}
-.waking.words section p{animation-delay:1.5s}
-.waking.words section span{animation-delay:3.5s}
+.waking.words section p{animation-delay:1.3s}
+.waking.words section span{animation-delay:2.9s}
 @media(prefers-reduced-motion:reduce){.waking h1,.waking section p,.waking section span{opacity:1!important;animation:none!important}}
 @keyframes wake{from{opacity:0}}
 @keyframes settle{from{opacity:0;transform:translateY(-7px)}} /* a breath of movement, from just above */
