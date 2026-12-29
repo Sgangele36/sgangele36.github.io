@@ -2,24 +2,38 @@
 @font-face{font-family:Figtree;src:url(Figtree-Medium.woff2);font-weight:500;font-display:swap}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{--ink:#0e3f49;--line:#e4572e;--sky:#bfe3df;--ground:#7fb84e;background:var(--ground)}
-body[data-time=evening]{--ink:#5a2412;--line:#d9441e;--sky:#ffd48a;--ground:#b9812b}
+body{--ink:#0e3f49;--line:#e4572e;--sky:#bfe3df;--ground:#274b23;background:var(--ground)}
+body{--dawn:#e3fbf1,#eefaec 10%,#e6eed8 17%,#c3d6b2 23%,#96b880 30%,#8db077 40%,#8dab77 46%,#557650 54%,#2f4f33 62%,#2b4926 78%,#274b23}
+body[data-time=evening]{--dawn:#fedc9c,#fee7aa 10%,#f3dda8 17%,#dcc391 23%,#c5985f 30%,#c0965d 40%,#c0a266 46%,#80704a 54%,#414433 62%,#40421f 78%,#3c4020}
+body[data-time=night]{--dawn:#2e6b71,#36777a 10%,#3f8381 17%,#3f7f79 23%,#3b746a 30%,#2d625c 40%,#32675d 46%,#30564f 54%,#213f36 62%,#264238 78%,#234435}
+body[data-time=evening]{--ink:#5a2412;--line:#d9441e;--sky:#ffd48a;--ground:#3c4020}
 body[data-time=night]{--ink:#fdf5dc;--line:#ffc861;--sky:#123c4c;--ground:#1d4d41}
 main{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;touch-action:pan-y;background:var(--sky);color:var(--ink);font-family:Hylia,Georgia,serif;transition:color 1.6s}
 canvas{position:absolute;inset:0;width:100%;height:100%}
 section{position:relative;pointer-events:none}
+/* the page wakes gently: first its colours, then the valley, then the name, the line below it, and the invitation */
+.waking canvas,.waking h1,.waking section p,.waking section span{opacity:0}
+.waking.awake canvas{opacity:1;animation:wake 1.3s cubic-bezier(.4,0,.3,1) backwards}
+.waking.words h1,.waking.words section p,.waking.words section span{opacity:1;animation:settle .9s cubic-bezier(.25,.6,.3,1) backwards}
+.waking.words section p{animation-delay:1.5s}
+.waking.words section span{animation-delay:3.5s}
+@media(prefers-reduced-motion:reduce){.waking h1,.waking section p,.waking section span{opacity:1!important;animation:none!important}}
+@keyframes wake{from{opacity:0}}
+@keyframes settle{from{opacity:0;transform:translateY(-7px)}} /* a breath of movement, from just above */
+.waking .ghost{opacity:0;pointer-events:none;animation:part .5s ease-in-out}
+@keyframes part{from{opacity:1}}
 section a{pointer-events:auto}
 h1{font-weight:400;margin:0 0 .35em;line-height:1;text-wrap:balance;font-size:clamp(42px,5.6vw,80px)}
 p{margin:0;line-height:1.45;text-wrap:pretty;font-size:clamp(20px,1.65vw,24px)}
 a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:2px;text-underline-offset:.2em}
 a:hover{text-decoration-thickness:4px}
 :focus-visible{outline:2px solid currentColor;outline-offset:5px;border-radius:3px}
-/* the words, low on the shaded grass. The plain colours behind them show only until the scene is drawn. */
-.low{background:linear-gradient(var(--sky) 48%,#1d4d41 48%);display:flex;align-items:flex-end;color:#fff6de}
+/* the words, low on the shaded grass. Until the scene is drawn, soft bands of its own colours stand in for it. */
+.low{background:linear-gradient(var(--dawn));display:flex;align-items:flex-end;color:#fff6de}
 .low section{width:max-content;max-width:min(680px,100%);padding:440px max(24px,env(safe-area-inset-right)) max(clamp(26px,5vh,56px),calc(env(safe-area-inset-bottom) + 14px)) max(24px,env(safe-area-inset-left));margin-left:clamp(0px,5vw,80px);text-shadow:0 1px 10px #0b2a24}
 section p,.card p,.thing-label span{font-family:Figtree,'Segoe UI',system-ui,sans-serif;font-weight:500}
 section p{font-size:clamp(19px,1.55vw,23px);line-height:1.45}
-section span{white-space:nowrap}
+section span{display:inline-block;white-space:nowrap}
 /* company flowers */
 .bloom{position:absolute;left:0;top:0;padding:0;border:0;background:none;cursor:pointer;color:var(--ink);border-radius:40%;-webkit-tap-highlight-color:transparent}
 .card{position:absolute;left:0;top:0;z-index:3;width:max-content;max-width:min(290px,calc(100% - 24px));padding:14px 18px 16px;border-radius:12px;background:#fffaf0;color:#22303a;box-shadow:0 8px 28px rgb(10 30 34/.28);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}

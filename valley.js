@@ -1,10 +1,10 @@
 // Sahil's chosen valley: one great oak close by on the left, a crowned hill, deep woods, and the D.C. cherry just showing among them.
 // Use as `grove: valley` in field({...}). Returns [x, depth, height, kind] for every tree, for the current screen shape.
 function valley({small, asp, F, hill, wide}) {
-  let s = 977 + 9 * 131 + 98 * 17; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, A = small ? asp : Math.max(1.2, Math.min(1.9, asp)), size = small ? .8 : 1, mix = (a, b, k) => a + (b - a) * k;
+  let s = 977 + 9 * 131 + 98 * 17; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, A = valley.span(small, asp), size = small ? .8 : 1, mix = (a, b, k) => a + (b - a) * k;
   const k = {phone: small,
     at: (u, d, h, kind, near, yaw) => Object.assign([u * A * d / F, d, h * (kind === 'cherry' && !small ? 1.1 : small && !near ? size : 1), kind], {near, yaw, set: true}),
-    top: (a, r, h, kind) => Object.assign([hill[0] + Math.cos(a * 6.2832) * r * hill[2], hill[1] + Math.sin(a * 6.2832) * r * hill[2] * .8, h * size, kind], {set: true}),
+    top: (a, r, h, kind) => Object.assign([hill[0] + Math.cos(a * 6.2832) * r * hill[2], hill[1] + Math.sin(a * 6.2832) * r * hill[2] * .8, h * size, kind], {set: true, stays: true}),
     some(n, u, d, h, kinds, gap) { const out = [], [from, to] = u; n = n && Math.max(1, Math.round(n * (small ? .6 : 1)));
       for (let i = 0; i < n; i++) { let best, far = -1; for (let c = 0; c < 14; c++) { const D = mix(d[0], d[1], r()), p = [mix(from, to, r()) * (from > -.4 && to < .05 && !small ? 1 : 1) * A * D / F, D], near = Math.min(gap * 1.8, ...out.map(o => Math.hypot(o[0] - p[0], (o[1] - p[1]) * .8))); if (near > far) { far = near; best = p; } }
         if (far >= gap * (small ? .7 : .8)) out.push([...best, mix(h[0], h[1], r()) * size, kinds[i % kinds.length]]); } return out; }};
@@ -21,5 +21,7 @@ function valley({small, asp, F, hill, wide}) {
   const hu = hill[0] / hill[1] * F / A, hw = small ? .5 : .2;
   return all.filter(t => { if (t === cherry || t.near || t.keep) return true;
     const off = Math.abs(u(t) - u(cherry)) - half(t) * .85 - half(cherry); if (off < 0 && t[1] < cherry[1] + 9 && !(t[1] > cherry[1] + 4 && t[2] > 30)) return false; // the cherry stands clear
-    return t[1] > hill[1] - 5 || Math.abs(u(t) - hu) - half(t) > hw * .8 || t.set && t[2] > 6; }).map(t => [t[0], t[1], t[2], t[3], t.yaw]);
+    return t[1] > hill[1] - 5 || Math.abs(u(t) - hu) - half(t) > hw * .8 || t.set && t[2] > 6; }).map(t => [t[0], t[1], t[2], t[3], t.yaw, t.stays]);
 }
+// The woods widen with the screen, within limits. Trees on the hill stay with the hill.
+valley.span = (small, asp) => small ? asp : Math.max(1.2, Math.min(1.9, asp));

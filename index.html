@@ -22,9 +22,21 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Sahil">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preload" href="HyliaSerifBeta-Regular.otf" as="font" type="font/otf" crossorigin>
+<link rel="preload" href="Figtree-Medium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<script>
+// Before anything is painted: pick the time of day, so the first colours already belong to the scene that follows.
+// kit.js calls wake() when the valley is drawn. It fades in, and the words follow one after another while it settles.
+const timeNow = (h = new Date().getHours()) => h >= 5 && h < 16 ? 'morning' : h >= 16 && h < 20 ? 'evening' : 'night';
+document.body.dataset.time = /^#(morning|evening|night)/.exec(location.hash)?.[1] || timeNow();
+document.body.classList.add('waking');
+const lettered = Promise.race([Promise.allSettled(['1em Hylia', '500 1em Figtree'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]);
+const speak = () => document.body.classList.add('words'), wake = () => { document.body.classList.add('awake'); setTimeout(speak, 900); };
+setTimeout(speak, 5000); // however slow the phone, the words don't wait longer than this
+</script>
 <main class="low">
   <canvas aria-hidden="true"></canvas>
   <section>
@@ -54,7 +66,7 @@ if (!document.querySelector('.thing')) {
   const p = document.createElement('p'); p.style.marginTop = '.6em';
   for (const l of [...COMPANIES, ...Object.values(LINKS)]) { const a = document.createElement('a'); a.textContent = l.name; a.href = l.url || 'mailto:' + l.mail.join('@'); p.append(a, ' \u00a0 '); }
   document.querySelector('section').append(p);
-  document.querySelectorAll('.bloom').forEach(b => b.remove());
+  document.querySelectorAll('.bloom').forEach(b => b.remove()); speak();
 }
 </script>
 </body>

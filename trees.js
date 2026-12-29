@@ -293,8 +293,8 @@ class Grove {
     return k.close = {leaf: k[0].leaf, wood: {v: this.fill(g.ARRAY_BUFFER, v), i: this.fill(g.ELEMENT_ARRAY_BUFFER, i), n: i.length}, triangles: (k[0].leaf.n + i.length) / 3}; }
   fill(at, data) { const {g} = this, b = g.createBuffer(); g.bindVertexArray(null); g.bindBuffer(at, b); g.bufferData(at, data, g.STATIC_DRAW); return b; }
   plant(trees) {
-    const {g} = this, r = random(this.seed), groups = {}; for (const s of this.sets) { g.deleteVertexArray(s.vao); if (s.first) g.deleteBuffer(s.inst); } this.sets = []; this.triangles = 0;
-    for (const [x, d, h, id, yaw] of trees) { const T = TREES[id], far = h / d < .19 ? 1 : id === 'oak' && d < 12 && innerWidth >= 700 ? 'close' : 0, spin = r(), one = [x, d, h, yaw ?? (T.turn ? (spin - .5) * T.turn : spin * TAU), r(), .94 + r() * .14]; (groups[id + far] ||= {id, far, list: []}).list.push(one); }
+    let n = 0; const {g} = this, r = random(this.seed), groups = {}; for (const s of this.sets) { g.deleteVertexArray(s.vao); if (s.first) g.deleteBuffer(s.inst); } this.sets = []; this.triangles = 0;
+    for (const [x, d, h, id, yaw] of trees) { const T = TREES[id], far = h / d < .19 ? 1 : id === 'oak' && d < 12 && innerWidth >= 700 ? 'close' : 0, spin = r(), one = [x, d, h, yaw ?? (T.turn ? (spin - .5) * T.turn : spin * TAU), r(), .94 + r() * .14]; (groups[id + far] ||= {id, far, list: []}).list.push(Object.assign(one, {from: n++})); }
     for (const {id, far, list} of Object.values(groups)) {
       list.sort((a, b) => a[1] - b[1]); const m = far === 'close' ? this.close(id) : this.mesh(id)[far], inst = this.fill(g.ARRAY_BUFFER, new Float32Array(list.flat())); this.triangles += m.triangles * list.length;
       for (const kind of [far === 'close' ? 'bark' : 'wood', 'leaf']) {
@@ -302,13 +302,19 @@ class Grove {
         const set = (buf, attrs, stride, div) => { g.bindBuffer(g.ARRAY_BUFFER, buf); for (const [name, size, off] of attrs) { const l = g.getAttribLocation(p, name); if (l < 0) continue; g.enableVertexAttribArray(l); g.vertexAttribPointer(l, size, g.FLOAT, false, stride * 4, off * 4); g.vertexAttribDivisor(l, div); } };
         kind === 'bark' ? set(m.wood.v, [['v', 3, 0], ['nr', 3, 3], ['uw', 3, 6], ['li', 4, 9], ['top', 1, 13], ['seam', 1, 14]], 15, 0) : W ? set(m.wood.v, [['v', 3, 0], ['nr', 3, 3], ['uw', 3, 6], ['li', 4, 9], ['top', 1, 13]], 14, 0) : set(m.leaf.v, [['v', 4, 0], ['nr', 4, 4], ['li', 4, 8], ['top', 1, 12], ['mo', 3, 13], ['cell', 1, 16]], 17, 0);
         set(inst, [['at', 4, 0], ['ex', 2, 4]], 6, 1); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, m[part].i); g.bindVertexArray(null);
-        this.sets.push({kind, id, vao, n: m[part].n, count: list.length, inst, first: W});
+        this.sets.push({kind, id, vao, n: m[part].n, count: list.length, inst, first: W, from: list.map(t => t.from)});
       }
     }
     this.loose = trees.filter(s => TREES[s[3]].petals);
     if (this.loose.length && !this.drift) { this.drift = g.createVertexArray(); g.bindVertexArray(this.drift); const p = this.prog.petal.p;
       for (const [name, data, size, div] of [['q', [-1, 0, 0, -.7, 0, .7, 1, 0], 2, 0], ['id', [...Array(80).keys()], 1, 1]]) { const b = g.createBuffer(), l = g.getAttribLocation(p, name); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, new Float32Array(data), g.STATIC_DRAW); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, size, g.FLOAT, false, 0, 0); g.vertexAttribDivisor(l, div); } g.bindVertexArray(null); }
     this.paint(trees);
+  }
+  // the same trees, moved sideways: as plant(), but without building anything
+  slide(trees) {
+    const {g} = this; g.bindVertexArray(null);
+    for (const s of this.sets) if (s.first) { g.bindBuffer(g.ARRAY_BUFFER, s.inst); s.from.forEach((n, i) => g.bufferSubData(g.ARRAY_BUFFER, i * 24, new Float32Array([trees[n][0]]))); }
+    this.loose = trees.filter(s => TREES[s[3]].petals); this.paint(trees);
   }
   paint(trees) {
     const cv = document.createElement('canvas'), W = cv.width = 512, H = cv.height = 512, c = cv.getContext('2d'), {g} = this; c.fillStyle = '#000'; c.fillRect(0, 0, W, H);

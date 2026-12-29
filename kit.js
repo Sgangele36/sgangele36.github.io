@@ -36,7 +36,7 @@ function textBox() {
   return {l: b.left - a.left, r: b.right - a.left, t: b.top - a.top, b: b.bottom - a.top};
 }
 
-function scene({init, step, draw, webgl, dpr = 2}) {
+function scene({init, step, draw, leap, spare, webgl, dpr = 2}) {
   const cv = document.querySelector('canvas'), c = cv.getContext(webgl ? 'webgl2' : '2d', {antialias: true, alpha: !webgl});
   let W, H, t = 0, last = 0, owed = 0, frame = 0, pace = 16, seen = 0;
   const size = () => {
@@ -51,7 +51,9 @@ function scene({init, step, draw, webgl, dpr = 2}) {
     mouse.near += (mouse.on - mouse.near) * .05; mouse.vx *= .88; mouse.vy *= .88;
     step?.(t, W, H);
   };
+  let held = !!(webgl && c); // until the first picture is shown there is no point drawing more, and a slow phone would fall behind
   const loop = now => {
+    if (held) { last = now; frame = requestAnimationFrame(loop); return; }
     const gap = now - last; if (gap < 1000) { pace += (gap - pace) * .03; seen++; }
     // One step per frame on a 60 Hz display, every other frame at 120 Hz. The slack keeps small timing wobbles from
     // skipping a step and then taking two, which shows as a hitch.
@@ -82,9 +84,19 @@ function scene({init, step, draw, webgl, dpr = 2}) {
   const start = () => {
     cancelAnimationFrame(frame); size();
     for (let i = 0; i < 90; i++) tick();
-    if (still.matches) draw(c, W, H, t); else { last = performance.now(); frame = requestAnimationFrame(loop); }
+    if (still.matches || held) draw(c, W, H, t); if (!still.matches) { last = performance.now(); frame = requestAnimationFrame(loop); }
   };
-  const again = () => { size(); if (still.matches) draw(c, W, H, t); };
+  // Resizing wipes the canvas, so the new picture is drawn at once, before the browser can show the empty one.
+  // Where the layout itself changes (see leap), a copy of the old picture lies on top and fades away.
+  let ghost;
+  const again = force => {
+    if (force !== true && stage.clientWidth === W && stage.clientHeight === H) return;
+    if (webgl && c && !still.matches && leap?.(stage.clientWidth, stage.clientHeight)) {
+      draw(c, W, H, t); ghost?.remove(); ghost = document.createElement('canvas'); ghost.width = cv.width; ghost.height = cv.height; ghost.getContext('2d').drawImage(cv, 0, 0);
+      const mine = ghost; mine.className = 'ghost'; mine.setAttribute('aria-hidden', 'true'); mine.onanimationend = () => mine.remove(); cv.after(mine);
+    }
+    size(); if (webgl || still.matches) draw(c, W, H, t);
+  };
   addEventListener('pointermove', e => {
     const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (mouse.on) { mouse.vx += (x - mouse.x) * .25; mouse.vy += (y - mouse.y) * .25; }
@@ -93,7 +105,13 @@ function scene({init, step, draw, webgl, dpr = 2}) {
   document.documentElement.addEventListener('pointerleave', () => mouse.on = 0);
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerType !== 'mouse') mouse.on = 0; });
   start();
+  // The first picture is ready when the graphics chip has finished it, not when it was asked for. Only then does it fade in.
+  if (webgl && c) {
+    const first = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0), began = performance.now(); c.flush(); let drawn = 0;
+    const look = () => { if (++drawn < 3 || first && c.getSyncParameter(first, c.SYNC_STATUS) !== c.SIGNALED && performance.now() - began < 3000) return requestAnimationFrame(look); c.deleteSync(first); lettered.then(() => { held = false; wake(); setTimeout(() => spare?.(), 60); }); };
+    requestAnimationFrame(look);
+  }
   const ro = new ResizeObserver(again); ro.observe(stage);
-  document.fonts?.ready.then(again);
+  document.fonts?.ready.then(() => again(true));
   still.addEventListener('change', start);
 }

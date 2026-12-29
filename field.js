@@ -7,7 +7,6 @@ const TIMES = {
   night: {sky: ['#0c2c3d', '#2f7476'], haze: '#2f7272', grass: ['#1c5445', '#2d7257', '#8fcb98'], ridge: ['#286468', '#22595c'], tree: '#1b4f49', cloud: '#6fb0b0', disc: '#fdf5dc', sunC: '#7fc4bd', title: ['#fdf5dc', '#bfe0c4'], mote: '#ffd873',
     sun: [.7, .62], n: {size: .055, glow: .28, clouds: .14, stars: .9, hazeK: .022, shade: .38, night: 1, mote: 1}}
 };
-const timeNow = (h = new Date().getHours()) => h >= 5 && h < 16 ? 'morning' : h >= 16 && h < 20 ? 'evening' : 'night';
 
 // How the grass answers the pointer. The blades under it bend on the same frame, then one ring rolls outward.
 //   size: touch radius. force: how far touched blades go. power, far, pace: strength, reach and speed of the
@@ -23,7 +22,7 @@ const COMPANIES = [
 function field(o) {
   o = {blades: 46000, tall: .48, eye: 1.7, land: [1, 2.2, 0, 3.4, 6.5, .1], hill: [0, 40, 1, 0], hill2: [0, 40, 1, 0], dark: 0, gap: 20, gapS: 50, minSky: .46, horizon: 0, ridges: [[.03, .09, .9, .35], [-.01, .07, 1.3, .3]],
     flowers: [[0, '#ffffff', 420, .54, .045, 1], [0, '#ffd84a', 260, .5, .036, 3], [0, '#f58ab0', 200, .54, .04, 5]], trees: [], grow: 1.35, apart: 1, title: null, spots: [[-.5, 5.4], [.12, 6.2], [.62, 5]], spotsS: [[-.6, 6.6], [.02, 5.2], [.6, 6.8]], big: 1.25, more: 0, lush: 0, low: 1, sun: {}, seed: 11, ...o};
-  const F = 1.7, NEAR = 1.3, REACH = 105, FAR = 240, small = () => stage.clientWidth < 700 || stage.clientWidth / stage.clientHeight < .8;
+  const F = 1.7, NEAR = 1.3, REACH = 105, FAR = 240, small = (w = stage.clientWidth, h = stage.clientHeight) => w < 700 || w / h < .8;
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
   const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   // --- time of day: every colour is a number that can glide to the next palette
@@ -145,9 +144,10 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
     return {p, u};
   };
   const buffers = (name, kind, attrs, index) => {
-    vao[name] = g.createVertexArray(); g.bindVertexArray(vao[name]);
+    if (vao[name]) { vao[name].own.forEach(b => g.deleteBuffer(b)); g.deleteVertexArray(vao[name]); }
+    const own = []; vao[name] = Object.assign(g.createVertexArray(), {own}); g.bindVertexArray(vao[name]);
     for (const [at, data, size, div, stride = 0, off = 0] of attrs) {
-      let b = data; if (!(data instanceof WebGLBuffer)) { b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, data, g.STATIC_DRAW); }
+      let b = data; if (!(data instanceof WebGLBuffer)) { b = g.createBuffer(); own.push(b); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, data, g.STATIC_DRAW); }
       g.bindBuffer(g.ARRAY_BUFFER, b); const l = g.getAttribLocation(prog[kind].p, at); if (l < 0) continue;
       g.enableVertexAttribArray(l); g.vertexAttribPointer(l, size, g.FLOAT, false, stride, off); g.vertexAttribDivisor(l, div);
     }
@@ -188,16 +188,29 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
       const s = seed[i], s2 = (s * 57.31) % 1, s3 = (s * 131.7) % 1, turn = (s2 - .5) * 1.1, B = GRASS;
       traits.set([s2, .6 + s3 * .8, Math.cos(turn), Math.sin(turn), B.back * (.65 + s2 * .7), B.fade + s3 * B.vary, B.tip[0] + s3 * B.tip[1]], i * 7);
     }
-    stateBuf = moving(N);
+    if (stateBuf) g.deleteBuffer(stateBuf); stateBuf = moving(N);
+    blades = new Float32Array(a); smalls = new Float32Array(fa); laid = wedge;
     const strip = [0, .28, .54, .78].flatMap(y => [-1, y, 1, y]).concat(0, 1);
-    buffers('blade', 'blade', [['q', new Float32Array(strip), 2, 0], ['a', new Float32Array(a), 4, 1], ['z', new Float32Array(z), 2, 1], ['st', stateBuf, 4, 1]]); count.blade = N;
-    buffers('far', 'blade', [['q', new Float32Array([-1, 0, 1, 0, -1, .5, 1, .5, 0, 1]), 2, 0], ['a', new Float32Array(a.slice(far * 4)), 4, 1], ['z', new Float32Array(z.slice(far * 2)), 2, 1], ['st', stateBuf, 4, 1, 16, far * 16]]);
-    buffers('bloom', 'bloom', [['q', quad, 2, 0], ['a', new Float32Array(fa), 4, 1], ['col', new Float32Array(fc), 4, 1], ['size', new Float32Array(fs), 1, 1], ['st', stateBuf, 4, 1]]); count.bloom = fs.length;
-    motes = Array.from({length: 90}, () => { const d = 2.5 + r() * 16; return {d, x: (r() * 2 - 1) * d * wedge, y: .3 + r() * 1.8, p: r() * 9, vx: 0, vy: 0, vd: 0}; });
-    moteBuf = moving(90); buffers('mote', 'mote', [['a', moteBuf, 4, 0]]);
+    buffers('blade', 'blade', [['q', new Float32Array(strip), 2, 0], ['a', blades, 4, 1], ['z', new Float32Array(z), 2, 1], ['st', stateBuf, 4, 1]]); count.blade = N;
+    buffers('far', 'blade', [['q', new Float32Array([-1, 0, 1, 0, -1, .5, 1, .5, 0, 1]), 2, 0], ['a', blades.subarray(far * 4), 4, 1], ['z', new Float32Array(z.slice(far * 2)), 2, 1], ['st', stateBuf, 4, 1, 16, far * 16]]);
+    buffers('bloom', 'bloom', [['q', quad, 2, 0], ['a', smalls, 4, 1], ['col', new Float32Array(fc), 4, 1], ['size', new Float32Array(fs), 1, 1], ['st', stateBuf, 4, 1]]); count.bloom = fs.length;
+    if (!moteBuf) motes = Array.from({length: 90}, () => { const d = 2.5 + r() * 16; return {d, x: (r() * 2 - 1) * d * wedge, y: .3 + r() * 1.8, p: r() * 9, vx: 0, vy: 0, vd: 0}; });
+    moteBuf ||= moving(90); buffers('mote', 'mote', [['a', moteBuf, 4, 0]]);
   }
   // Oaks and lindens in turn, larger than their listed height, with one cherry where it stands clearest.
-  function sow() { const wood = forest(); grove.plant(wood); trees = wood.map(([x, d, h, id]) => ({x, d, h, id, wide: GROVE.TREES[id].wide, loose: 3, next: 0})).sort((p, q) => p.d - q.d); leaves = []; }
+  // The window got wider or narrower: slide the same grass, small flowers and trees along with it. Nothing is planted anew,
+  // so nothing jumps. Trees on the hill stay with the hill.
+  function stretch(need) {
+    if (need !== wedge) {
+      const k = (d, x) => x * (d * need + .8) / (d * laid + .8), slide = (from, name) => { const to = from.slice(); for (let i = 0; i < to.length; i += 4) to[i] = k(to[i + 1], to[i]); g.bindBuffer(g.ARRAY_BUFFER, vao[name].own[1]); g.bufferSubData(g.ARRAY_BUFFER, 0, to); return to; };
+      const now = slide(blades, 'blade'); slide(smalls, 'bloom'); g.bindBuffer(g.ARRAY_BUFFER, vao.far.own[1]); g.bufferSubData(g.ARRAY_BUFFER, 0, now.subarray(far * 4));
+      for (let i = 0; i < N; i++) bx[i] = now[i * 4]; for (const m of motes) m.x *= need / wedge; wedge = need;
+    }
+    const span = o.grove?.span?.(small(), asp); if (!span || span === spanned) return;
+    spanned = span; const at = wood.map(t => t[5] ? t : [t[0] * span / sown, ...t.slice(1)]); grove.slide(at); for (const t of trees) t.x = at[t.i][0];
+  }
+  let blades, smalls, laid, wood, sown, spanned;
+  function sow() { wood = forest(); sown = spanned = o.grove?.span?.(small(), asp); grove.plant(wood); trees = wood.map(([x, d, h, id], i) => ({x, d, h, id, i, wide: GROVE.TREES[id].wide, loose: 3, next: 0})).sort((p, q) => p.d - q.d); leaves = []; }
   function forest() {
     const own = o.grove?.({small: small(), asp, F, hill: o.hill, wide: id => GROVE.TREES[id].wide}); if (own) return own;
     const grow = small() ? o.growS || o.grow : o.grow, words = textBox(), pad = parseFloat(getComputedStyle(document.querySelector('section')).paddingBottom) || 0, T = o.trees.map(([x, d, h]) => [x * o.apart, d, h]);
@@ -335,7 +348,7 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
   view.append(card);
   function show(q) { card.box = null; clearTimeout(closing); clearTimeout(waiting); open = q; card.children[0].textContent = q.name; card.children[1].textContent = q.note; if (q.years) { const y = document.createElement('small'); y.textContent = q.years; card.children[1].append(' ', y); } card.children[2].href = q.url; const own = q.badge; card.children[2].replaceChildren(own ? badge : 'See it on the App Store'); card.children[2].classList.toggle('badge', own); card.style.setProperty('--brand', q.brand);
     if (q.el.nextSibling !== card) { q.el.after(card); card.offsetWidth; } // so Tab goes from a flower straight to its link
-    card.classList.add('open'); }
+    card.classList.add('open'); again(); } // with reduced motion nothing else redraws, and drawing is what places the card
   function hide() { open = null; card.classList.remove('open'); }
   function later() { clearTimeout(closing); closing = setTimeout(() => { if (!card.contains(document.activeElement)) hide(); }, 420); }
   card.addEventListener('pointerenter', () => clearTimeout(closing)); card.addEventListener('pointerleave', later); card.addEventListener('focusout', later);
@@ -354,18 +367,25 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
   function wish() { const [k] = location.hash.slice(1).split('-'); setTime(TIMES[k] ? k : timeNow()); }
   wish(); addEventListener('hashchange', () => { wish(); if (still.matches) again(); }); setInterval(wish, 60000);
   let again = () => {};
-  let shape, replant;
+  let shape, narrow;
+  // the rock keeps clear of the words, and glides rather than hops when they need more room
+  const settle = k => { const {at, goal} = slab; for (const i of [0, 1]) at[i] = Math.abs(goal[i] - at[i]) < 1e-4 ? goal[i] : lerp(at[i], goal[i], k); slab.d = at[1]; slab.x = at[0] * asp * slab.d / F; };
   const acts = {
     webgl: 2, dpr: 1.5,
+    spare: () => grove.close('oak'), // the wide layout's great oak, built while the scene is still too faint to see, so turning a phone never waits for it
+    leap: (w, h) => prog && small(w, h) !== narrow && Math.abs(Math.log(w / h / shape)) < .35,
     init(w, h, gl) {
       if (!gl) return; card.box = null; g = gl; W = w; H = h; asp = W / H; look = to = flat(time); blend = 1;
       const pad = parseFloat(getComputedStyle(document.querySelector('section')).paddingBottom) || 0;
       hz = (small() ? o.horizonS ?? o.horizon : o.horizon) || Math.max(textBox().b - pad + (W < 700 ? o.gapS : o.gap), H * o.minSky) / H; hy = 1 - 2 * hz;
-      const need = clamp(asp, .6, 2.6) / F * 1.12; if (!prog) { wedge = need; plant(); shape = asp; }
-      else if (Math.abs(asp / shape - 1) > .12) { clearTimeout(replant); replant = setTimeout(() => { shape = asp; pickHill(); if (Math.abs(need / wedge - 1) > .05) { wedge = need; turf(); } sow(); again(); }, 250); } // the window changed shape: set the trees out again
+      const need = clamp(asp, .6, 2.6) / F * 1.12; if (!prog) { wedge = need; plant(); }
+      // a phone turned, or the window crossed between the narrow and the wide layout: plant for it now, in this same frame
+      else if (small() !== narrow || Math.abs(Math.log(asp / shape)) > .35) { pickHill(); wedge = need; turf(); sow(); slab = null; }
+      else stretch(need);
+      shape = asp; narrow = small();
       if (o.title) letter();
       (small() ? o.spotsS : o.spots).forEach(([u, d], i) => { blooms[i].x = u * asp * d / F; blooms[i].d = d; });
-      if (o.rock) { const [u, d, size] = small() ? o.rock.spotS : o.rock.spot; slab = {x: u * asp * d / F, d, size, turn: 0}; const T = textBox(), pad2 = parseFloat(getComputedStyle(document.querySelector('section')).paddingTop) || 0; const half = k => size * .72 * F / asp / k / 2 * W, left = v => (v + 1) / 2 * W; let v = u; if (!small()) while (v < .82 && left(v) - half(d) < T.r - 14) v += .02; if (left(v) - half(d) < T.r - 14) { v = small() ? u : .63; for (slab.d = d; slab.d < 5.8 && (1 - (-o.eye * F / slab.d + hy)) / 2 * H + 6 > T.t + pad2;) slab.d += .1; } slab.x = v * asp * slab.d / F; if (!things) { things = new Things(g, prog, view); things.set(o.rock.pick); things.changed = () => still.matches && again(); } o.rock.ready?.({things, view: view3, redraw: () => again()}); }
+      if (o.rock) { const was = slab, [u, d, size] = small() ? o.rock.spotS : o.rock.spot; slab = {x: u * asp * d / F, d, size, turn: 0}; const T = textBox(), pad2 = parseFloat(getComputedStyle(document.querySelector('section')).paddingTop) || 0; const half = k => size * .72 * F / asp / k / 2 * W, left = v => (v + 1) / 2 * W; let v = u; if (!small()) while (v < .82 && left(v) - half(d) < T.r - 14) v += .02; if (left(v) - half(d) < T.r - 14) { v = small() ? u : .63; for (slab.d = d; slab.d < 5.8 && (1 - (-o.eye * F / slab.d + hy)) / 2 * H + 6 > T.t + pad2;) slab.d += .1; } slab.goal = [v, slab.d]; slab.at = was && !still.matches ? was.at : [...slab.goal]; settle(0); if (!things) { things = new Things(g, prog, view); things.set(o.rock.pick); things.changed = () => still.matches && again(); } o.rock.ready?.({things, view: view3, redraw: () => again()}); }
       again = () => still.matches && acts.draw(0, 0, 0, 2);
     },
     step(t) {
@@ -373,7 +393,7 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
       if (blend < 1) { blend = Math.min(1, blend + 1 / 130); const e = smooth(0, 1, blend); look = Object.fromEntries(Object.keys(to).map(k => [k, to[k].map((v, i) => lerp(from[k][i], v, e))])); }
       const goal = open || things?.open || things?.picked || view3.near ? cx : mouse.on ? clamp(mouse.x / W - .5, -.5, .5) * .7 : 0; drift = (goal - cx) * .02; cx += drift;
       spot = mouse.on ? touch(mouse.x, mouse.y) : null;
-      blow(t); clock = t; shed(t);
+      blow(t); clock = t; shed(t); if (slab) settle(.12);
       // Company flowers aren't grass: planted at the foot, with a heavy head that arrives late (see sway.js).
       // A touch on the head shoves the head; a touch on the stem bows it there, and the head follows (Sway.touch).
       const hx = mouse.on && hand ? (mouse.x - hand[0]) * 60 : 0, hv = mouse.on && hand ? (mouse.y - hand[1]) * 60 : 0; const was = hand || [mouse.x, mouse.y]; hand = mouse.on ? [mouse.x, mouse.y] : null;
