@@ -66,8 +66,8 @@ export async function pass(page, ms, {draw = false} = {}) {
 export const lettered = page => page.evaluate(async () => { await document.fonts.ready; if (typeof lettered !== 'undefined') await lettered; });
 // Opens the page and waits until it has finished waking up
 export async function open(page, url) {
-  await page.goto(url); await page.addStyleTag({content: 'canvas:not(.ghost),section *{animation:none!important}'}); // the fades keep real time, so skip them here. look.js and motion.spec.js step through them.
-  await lettered(page);
+  await page.goto(url); await page.addStyleTag({content: 'canvas:not(.ghost),section *{animation:none!important}.card,.rock-card,.thing-label{transition:none!important}'}); // the fades keep real time, so skip them here. look.js and motion.spec.js step through them.
+  await lettered(page); await page.evaluate(() => { const i = new Image(); i.src = 'app-store-badge.svg'; return i.decode().catch(() => {}); });
   for (const ms of [200, 1500, 1300]) { await pass(page, ms); await page.evaluate(() => {}); }
 }
 // Holds every CSS fade at its start until creep moves it, however slow this machine is

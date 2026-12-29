@@ -8,13 +8,14 @@ import pixelmatch from 'pixelmatch';
 import {SHAPES, HOURS, FLOWERS, ROCK, browser, serve, freeze, zone, open, pass, creep, halt, lettered, flower, item, middle} from './site.js';
 
 const [before, after] = process.argv.slice(2), only = process.env.ONLY, OUT = 'results/look';
-const LIMIT = 10; // pixels that may differ before a picture counts as changed. Two runs of the same page differ by 0.
+const LIMIT = 10; // pixels that may differ before a picture counts as changed
 const turned = ({viewport: {width, height}}) => ({width: height, height: width});
 
 // Each scene opens the page once and takes one or more pictures: [name, picture]
 const scenes = [];
 const scene = (name, shape, go, hour = 'morning') => scenes.push({name, shape, go, hour});
-const photo = page => page.screenshot({animations: 'disabled'}), midway = page => page.screenshot({animations: 'allow'});
+// A card standing between two pixels has its edges smoothed a little differently each time, so set it on a whole one
+const photo = async page => { await page.evaluate(() => document.querySelectorAll('.card,.rock-card,.thing-label').forEach(c => { const m = new DOMMatrix(getComputedStyle(c).transform); c.style.transform = `translate(${Math.round(m.e)}px,${Math.round(m.f)}px)`; })); return page.screenshot({animations: 'disabled'}); }, midway = page => page.screenshot({animations: 'allow'});
 
 for (const shape in SHAPES) {
   for (const hour in HOURS) scene(`${shape}, ${hour}`, shape, async (page, url, take) => { await open(page, url); await pass(page, 34, {draw: true}); await take('', photo); }, hour);
@@ -64,8 +65,8 @@ async function worker() {
     // A picture the old page can't make (a brand new card, say) is a change to look at. One the new page can't make is a failure.
     const take = async () => { const [old, now] = [await photograph(chrome, sites[0].url, next), await photograph(chrome, sites[1].url, next)]; if (now.error) throw now.error; return {old, now}; };
     let {old, now} = await take();
-    // Very rarely the browser smooths the edge of a letter differently. A difference that small has to show up twice; a real one will.
-    const tiny = ([name, picture]) => { const d = differ(old.taken.get(name), picture); return d > LIMIT && d < 500; };
+    // A small difference has to show up twice. A real one will.
+    const tiny = ([name, picture]) => { const d = differ(old.taken.get(name), picture); return d > LIMIT && d < 2000; };
     if ([...now.taken].some(tiny)) ({old, now} = await take());
     for (const [name, picture] of now.taken) {
       const was = old.taken.get(name), moved = differ(was, picture); total++;
