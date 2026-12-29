@@ -31,7 +31,10 @@
 // Before anything is painted: pick the time of day, so the first colours already belong to the scene that follows.
 // kit.js calls wake() when the valley is drawn. It fades in, and the words follow one after another while it settles.
 const timeNow = (h = new Date().getHours()) => h >= 5 && h < 16 ? 'morning' : h >= 16 && h < 20 ? 'evening' : 'night';
-document.body.dataset.time = /^#(morning|evening|night)/.exec(location.hash)?.[1] || timeNow();
+// Safari paints one flat colour behind the clock, taken from the page. On phones that is the sky's own top edge (--top in site.css).
+const phone = matchMedia('(pointer:coarse)').matches;
+const dress = k => { document.body.dataset.time = k; if (phone) document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--top').trim(); };
+dress(/^#(morning|evening|night)/.exec(location.hash)?.[1] || timeNow());
 document.body.classList.add('waking');
 const lettered = Promise.race([Promise.allSettled(['1em Hylia', '500 1em Figtree'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]);
 const speak = () => document.body.classList.add('words'), wake = () => { document.body.classList.add('awake'); setTimeout(speak, 900); };
@@ -41,9 +44,20 @@ setTimeout(speak, 5000); // however slow the phone, the words don't wait longer 
   <canvas aria-hidden="true"></canvas>
   <section>
     <h1>Hi, I’m Sahil</h1>
-    <p>I build iOS apps in Washington, D.C. <span>Take a look around.</span></p>
+    <p>I build iOS apps in Washington,&nbsp;D.C. <span>Take a look around.</span></p>
   </section>
 </main>
+<script>
+// Behind Safari's bottom bar on an iPhone, a page can show itself if it reaches below the visible part of the screen.
+// So the meadow carries on for --tail more pixels down there. The page itself stays one screen tall and doesn't scroll.
+const reach = () => {
+  const {clientWidth: w, clientHeight: h} = document.documentElement, tall = document.querySelector('main').offsetHeight, fits = tall <= h + 1;
+  const tail = CSS.supports('-webkit-touch-callout', 'none') && w < 600 && w < h && fits ? Math.max(0, Math.min(240, screen.height - tall - 20)) : 0; // 20: at least this much is the clock's
+  document.body.classList.toggle('whole', tail > 0); document.body.style.setProperty('--tail', tail + 'px');
+};
+reach(); addEventListener('resize', reach);
+addEventListener('scroll', () => { if (scrollY && document.body.classList.contains('whole')) scrollTo(0, 0); }); // nothing below is meant to be scrolled to
+</script>
 <script src="kit.js"></script>
 <script src="flowers.js"></script>
 <script src="sway.js"></script>

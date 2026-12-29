@@ -38,13 +38,14 @@ function textBox() {
 
 function scene({init, step, draw, leap, spare, webgl, dpr = 2}) {
   const cv = document.querySelector('canvas'), c = cv.getContext(webgl ? 'webgl2' : '2d', {antialias: true, alpha: !webgl});
-  let W, H, t = 0, last = 0, owed = 0, frame = 0, pace = 16, seen = 0;
+  let W, H, tail = 0, t = 0, last = 0, owed = 0, frame = 0, pace = 16, seen = 0;
+  const below = () => webgl && parseFloat(getComputedStyle(cv).getPropertyValue('--tail')) || 0;
   const size = () => {
-    W = stage.clientWidth; H = stage.clientHeight;
+    W = stage.clientWidth; H = stage.clientHeight; tail = below(); // the picture may run on below the visible page
     const d = Math.min(devicePixelRatio || 1, dpr);
-    const w = Math.floor(W * d), h = Math.floor(H * d); if (cv.width !== w || cv.height !== h || !webgl) { cv.width = w; cv.height = h; }
+    const w = Math.floor(W * d), h = Math.floor((H + tail) * d); if (cv.width !== w || cv.height !== h || !webgl) { cv.width = w; cv.height = h; }
     if (webgl) c?.viewport(0, 0, cv.width, cv.height); else c.setTransform(d, 0, 0, d, 0, 0);
-    init(W, H, c);
+    init(W, H, c, tail);
   };
   const tick = () => {
     t += 1 / 60;
@@ -90,7 +91,7 @@ function scene({init, step, draw, leap, spare, webgl, dpr = 2}) {
   // Where the layout itself changes (see leap), a copy of the old picture lies on top and fades away.
   let ghost;
   const again = force => {
-    if (force !== true && stage.clientWidth === W && stage.clientHeight === H) return;
+    if (force !== true && stage.clientWidth === W && stage.clientHeight === H && below() === tail) return;
     if (webgl && c && !still.matches && leap?.(stage.clientWidth, stage.clientHeight)) {
       draw(c, W, H, t); ghost?.remove(); ghost = document.createElement('canvas'); ghost.width = cv.width; ghost.height = cv.height; ghost.getContext('2d').drawImage(cv, 0, 0);
       const mine = ghost; mine.className = 'ghost'; mine.setAttribute('aria-hidden', 'true'); mine.onanimationend = () => mine.remove(); cv.after(mine);
@@ -111,7 +112,7 @@ function scene({init, step, draw, leap, spare, webgl, dpr = 2}) {
     const look = () => { if (++drawn < 3 || first && c.getSyncParameter(first, c.SYNC_STATUS) !== c.SIGNALED && performance.now() - began < 3000) return requestAnimationFrame(look); c.deleteSync(first); lettered.then(() => { held = false; wake(); setTimeout(() => spare?.(), 60); }); };
     requestAnimationFrame(look);
   }
-  const ro = new ResizeObserver(again); ro.observe(stage);
+  const ro = new ResizeObserver(again); ro.observe(stage); ro.observe(cv);
   document.fonts?.ready.then(() => again(true));
   still.addEventListener('change', start);
 }

@@ -28,7 +28,7 @@ function field(o) {
   // --- time of day: every colour is a number that can glide to the next palette
   const flat = k => { const T = TIMES[k], s = small() ? o.sunS || [.6, k === 'evening' ? .16 : .2] : o.sun[k] || T.sun; return {when: ['morning', 'evening', 'night'].map(x => +(x === k)), sky0: rgb(T.sky[0]), sky1: rgb(T.sky[1]), hazeC: rgb(T.haze), gA: rgb(T.grass[0]), gB: rgb(T.grass[1]), gTip: rgb(T.grass[2]), ridge0: rgb(T.ridge[0]), ridge1: rgb(T.ridge[1]), treeC: rgb(T.tree), cloudC: rgb(T.cloud), disc: rgb(T.disc), sunC: rgb(T.sunC), ink: rgb(T.title[0]), ink2: rgb(T.title[1]), moteC: rgb(T.mote), sun: s, ...Object.fromEntries(Object.entries(T.n).map(([a, b]) => [a, [b]]))}; };
   let time, look, from, to, blend = 1;
-  const setTime = (k, now) => { if (k === time) return; time = k; document.body.dataset.time = k; to = flat(k); from = look || to; blend = now || !look || still.matches ? 1 : 0; look = blend ? to : from; };
+  const setTime = (k, now) => { if (k === time) return; time = k; dress(k); to = flat(k); from = look || to; blend = now || !look || still.matches ? 1 : 0; look = blend ? to : from; };
   // --- land: the same shape in script and in the shader
   const edge = x => o.land[4] + Math.sin(x * .32 + o.land[1]) * .9 + x * o.land[5];
   //   roll, seed, tilt, drop, where the drop begins, how that brow slants, how long the drop is, how much the near ground dips first
@@ -37,7 +37,7 @@ function field(o) {
   const land = (x, d) => { const [a, s, sl, dr, , , run, dip] = o.land, e = edge(x); return (Math.sin(x * .06 + s) * .5 + Math.sin(d * .085 + s * 1.7 + x * .02) * .6 + Math.sin(x * .021 - d * .03 + s)) * a * smooth(9, 40, d) + sl * x * smooth(2, 30, d) - dr * smooth(e, e + run, d) - dip * smooth(0, e, d) + mound(o.hill, x, d) + mound(o.hill2, x, d); };
   const common = `#version 300 es
 precision highp float;
-uniform float t,asp,hy,cx,eye,lush,hazeK,shade,dark,night;uniform float P[8];uniform vec4 hill,hill2;uniform vec2 sun;
+uniform float t,asp,tail,hy,cx,eye,lush,hazeK,shade,dark,night;uniform float P[8];uniform vec4 hill,hill2;uniform vec2 sun;
 uniform vec3 gA,gB,gTip,hazeC;uniform vec3 zoom;uniform vec4 slab;uniform float slabTurn;
 // 1 at the rock's edge, less inside it
 float slabAt(vec2 p){if(slab.z<=0.)return 9.;vec2 q=p-slab.xy;float c=cos(slabTurn),s=sin(slabTurn);return length(vec2(q.x*c+q.y*s,-q.x*s+q.y*c)/slab.zw);}
@@ -46,7 +46,8 @@ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),
 float edge(float x){return P[4]+sin(x*.32+P[1])*.9+x*P[5];}
 float mound(vec4 h,vec2 p){vec2 q=p-h.xy;return h.w*exp(-(q.x*q.x+q.y*q.y*1.4)/(h.z*h.z));}
 float land(vec2 p){float x=p.x,d=p.y,e=edge(x);return (sin(x*.06+P[1])*.5+sin(d*.085+P[1]*1.7+x*.02)*.6+sin(x*.021-d*.03+P[1]))*P[0]*smoothstep(9.,40.,d)+P[2]*x*smoothstep(2.,30.,d)-P[3]*smoothstep(e,e+P[6],d)-P[7]*smoothstep(0.,e,d)+mound(hill,p)+mound(hill2,p);}
-vec4 clip(vec3 w){float d=w.z;return vec4(((w.x-cx)*${F}/asp-zoom.x*d)*zoom.z,((w.y-eye)*${F}+hy*d-zoom.y*d)*zoom.z,d*${((FAR + 60.5) / (FAR + 59.5)).toFixed(6)}-${((FAR + 60) / (FAR + 59.5)).toFixed(6)},d);}
+// tail: the visible page's share of the picture. The rest is more meadow below it.
+vec4 clip(vec3 w){float d=w.z,y=((w.y-eye)*${F}+hy*d-zoom.y*d)*zoom.z;return vec4(((w.x-cx)*${F}/asp-zoom.x*d)*zoom.z,tail==1.?y:(y-d)*tail+d,d*${((FAR + 60.5) / (FAR + 59.5)).toFixed(6)}-${((FAR + 60) / (FAR + 59.5)).toFixed(6)},d);}
 float swell(vec2 p){return smoothstep(.3,.9,n(p*vec2(.07,.1)+vec2(-t*.14,t*.05)));}
 // resting lean plus the faintest breeze, with a rhythm of its own for each blade
 vec2 rest(vec2 p,float s){float a=s*43.98;
@@ -63,9 +64,9 @@ vec3 haze(vec3 c,float d){return mix(c,hazeC,1.-exp(-max(d-5.,0.)*hazeK));}
   const freshen = m => m.parts.forEach((p, i) => { if (p <= 0) [.075, .225, .12].forEach((v, k) => { m.verts[i * 10 + 6 + k] = m.verts[i * 10 + 6 + k] * 1.35 + v; }); });
   const S = {
     sky: [`#version 300 es
-in vec2 q;void main(){gl_Position=vec4(q,.9999,1.);}`, common + `uniform vec2 r;uniform vec3 sky0,sky1,cloudC,disc,sunC,ridge0,ridge1;uniform float size,glow,clouds,stars;out vec4 f;
+in vec2 q;void main(){gl_Position=vec4(q,.9999,1.);}`, common + `uniform vec2 r;uniform float low;uniform vec3 sky0,sky1,cloudC,disc,sunC,ridge0,ridge1;uniform float size,glow,clouds,stars;out vec4 f;
 void main(){
-  vec2 s=(gl_FragCoord.xy/r*2.-1.)/zoom.z+zoom.xy;float v=s.y-hy,u=s.x*asp+cx*.02;
+  vec2 s=((gl_FragCoord.xy-vec2(0.,low))/r*2.-1.)/zoom.z+zoom.xy;float v=s.y-hy,u=s.x*asp+cx*.02;
   vec3 c=mix(sky1,sky0,smoothstep(0.,1.15,v));
   float l=length(vec2((s.x-sun.x)*asp,v-sun.y));
   float cl=n(vec2(u*1.6-t*.02,v*7.))*.6+n(vec2(u*4.-t*.035,v*17.))*.28+n(vec2(u*9.-t*.05,v*34.))*.12;
@@ -134,7 +135,7 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
   float e=1.-u.x*u.x;if(abs(u.y)>mix(e*.8,sqrt(max(e,0.))*.78,petal))discard;f=vec4(haze(k*(1.-.16*step(abs(u.y),.07)*(1.-petal)),dd*.35),1.);}`];
   Object.assign(S, GROVE.shaders(common)); if (o.rock) S.thing = Things.shaders(common);
   const view3 = {zoom: [0, 0, 1], turn: 0, goal: 0, ...o.view}; let things = null, slab = null;
-  let g, grove, prog, vao = {}, count = {}, wedge, W, H, hz, hy, asp, cx = 0, motes = [], moteBuf, stateBuf, tex, trees = [], leaves = [], leafBuf, far = 0;
+  let g, grove, prog, vao = {}, count = {}, wedge, W, H, tail = 1, hz, hy, asp, cx = 0, motes = [], moteBuf, stateBuf, tex, trees = [], leaves = [], leafBuf, far = 0;
   let N = 0, bx, bd, seed, state, vel;
   let spot = null, last = null; const rings = [];
   const build = (vs, fs) => {
@@ -374,7 +375,8 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
     webgl: 2, dpr: 1.5,
     spare: () => grove.close('oak'), // the wide layout's great oak, built while the scene is still too faint to see, so turning a phone never waits for it
     leap: (w, h) => prog && small(w, h) !== narrow && Math.abs(Math.log(w / h / shape)) < .35,
-    init(w, h, gl) {
+    init(w, h, gl, more) {
+      tail = h / (h + more);
       if (!gl) return; card.box = null; g = gl; W = w; H = h; asp = W / H; look = to = flat(time); blend = 1;
       const pad = parseFloat(getComputedStyle(document.querySelector('section')).paddingBottom) || 0;
       hz = (small() ? o.horizonS ?? o.horizon : o.horizon) || Math.max(textBox().b - pad + (W < 700 ? o.gapS : o.gap), H * o.minSky) / H; hy = 1 - 2 * hz;
@@ -413,12 +415,12 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
     draw(_, __, ___, t, part = 0) {
       if (!g) return; const cx0 = cx; cx += drift * part; // on a fast display, carry the camera on between steps
       if (slab) { slab.turn = view3.turn; const Z = view3.near || 0, e = Z * Z * (3 - 2 * Z), most = small() ? 3.3 : 3.6, y = land(slab.x, slab.d) + .22 * slab.size, at = [(slab.x - cx) * F / asp / slab.d, (y - o.eye) * F / slab.d + hy], z = 1 + (most - 1) * e, k = (1 - 1 / z) / (1 - 1 / most); view3.zoom = [at[0] * k, at[1] * k, z]; }
-      const set = {t, slabTurn: slab ? slab.turn : 0, asp, hy, cx, eye: o.eye, dark: o.dark, lush: o.lush, low: o.low}, use = (k, v = k) => { const {p, u} = prog[k]; g.useProgram(p); g.bindVertexArray(typeof v === 'string' ? vao[v] : v); grove.shadow(u);
+      const set = {t, tail, slabTurn: slab ? slab.turn : 0, asp, hy, cx, eye: o.eye, dark: o.dark, lush: o.lush, low: o.low}, use = (k, v = k) => { const {p, u} = prog[k]; g.useProgram(p); g.bindVertexArray(typeof v === 'string' ? vao[v] : v); grove.shadow(u);
         for (const n in set) if (u[n]) g.uniform1f(u[n], set[n]);
         for (const n in look) if (u[n]) g[`uniform${look[n].length}fv`](u[n], look[n]);
         if (u.zoom) g.uniform3fv(u.zoom, view3.zoom); if (u.slab) g.uniform4fv(u.slab, slab ? [slab.x, slab.d, Things.radius[0] * slab.size, Things.radius[1] * slab.size] : [0, 0, 0, 0]);
         if (u.brushN) { const r = nudge(); g.uniform1f(u.brushN, r ? touches.length : 0); if (r && touches.length) { g.uniform4fv(u.rustle, r); g.uniform4fv(u.brush, touches.flatMap(b => [...b.at, t - b.t, b.s])); g.uniform2fv(u.brushD, touches.flatMap(b => b.dir)); } }
-        if (u.P) g.uniform1fv(u.P, o.land); if (u.hill) g.uniform4fv(u.hill, o.hill); if (u.hill2) g.uniform4fv(u.hill2, o.hill2); if (u.r) g.uniform2f(u.r, g.canvas.width, g.canvas.height); return u; };
+        if (u.P) g.uniform1fv(u.P, o.land); if (u.hill) g.uniform4fv(u.hill, o.hill); if (u.hill2) g.uniform4fv(u.hill2, o.hill2); if (u.r) { const low = g.canvas.height * (1 - tail); g.uniform2f(u.r, g.canvas.width, g.canvas.height - low); g.uniform1f(u.low, low); } return u; };
       if (stirred) { g.bindBuffer(g.ARRAY_BUFFER, stateBuf); g.bufferSubData(g.ARRAY_BUFFER, 0, state); stirred = false; } // still grass needs no upload
       g.clear(g.DEPTH_BUFFER_BIT); g.disable(g.BLEND); g.disable(g.DEPTH_TEST); use('sky'); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
       g.enable(g.DEPTH_TEST); use('ground'); g.drawElements(g.TRIANGLES, count.ground, g.UNSIGNED_SHORT, 0);
@@ -438,7 +440,7 @@ precision mediump float;in float k;uniform vec3 moteC;out vec4 f;void main(){flo
       g.disable(g.SAMPLE_ALPHA_TO_COVERAGE);
       const night = look.night[0], few = Math.round(lerp(22, 90, night));
       g.bindBuffer(g.ARRAY_BUFFER, moteBuf); g.bufferSubData(g.ARRAY_BUFFER, 0, new Float32Array(motes.flatMap(m => [m.x, m.y, m.d, lerp(.75, .45 + .55 * Math.sin(t * 1.6 + m.p * 4), night) * look.mote[0]])));
-      g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, night > .5 ? g.ONE : g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); const u = use('mote'); g.uniform1f(u.px, lerp(.034, .12, night) * g.canvas.height * view3.zoom[2]); g.drawArrays(g.POINTS, 0, few); g.depthMask(true);
+      g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, night > .5 ? g.ONE : g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); const u = use('mote'); g.uniform1f(u.px, lerp(.034, .12, night) * g.canvas.height * tail * view3.zoom[2]); g.drawArrays(g.POINTS, 0, few); g.depthMask(true);
       for (const f of blooms) {
         const s = (small() ? .78 : 1) * o.big / f.tall, [px, py] = headAt(f, s), [, foot] = screen(f.x, land(f.x, f.d), f.d), size = Math.max(48, s * F / f.d * H * f.mesh.reach * 1.1);
         f.top = py - size / 2; put(f.el, 'width', Math.round(size) + 'px'); put(f.el, 'height', Math.round(Math.max(size, foot - py)) + 'px'); put(f.el, 'transform', `translate(${(px - size / 2).toFixed(1)}px,${(py - size / 2).toFixed(1)}px)`);

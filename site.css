@@ -2,14 +2,20 @@
 @font-face{font-family:Figtree;src:url(Figtree-Medium.woff2);font-weight:500;font-display:swap}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{--ink:#0e3f49;--line:#e4572e;--sky:#bfe3df;--ground:#274b23;background:var(--ground)}
+body{--top:#f0fcf9;--foot:#274b23;--ink:#0e3f49;--line:#e4572e;--sky:#bfe3df;--ground:#274b23;background:var(--ground)}
 body{--dawn:#e3fbf1,#eefaec 10%,#e6eed8 17%,#c3d6b2 23%,#96b880 30%,#8db077 40%,#8dab77 46%,#557650 54%,#2f4f33 62%,#2b4926 78%,#274b23}
 body[data-time=evening]{--dawn:#fedc9c,#fee7aa 10%,#f3dda8 17%,#dcc391 23%,#c5985f 30%,#c0965d 40%,#c0a266 46%,#80704a 54%,#414433 62%,#40421f 78%,#3c4020}
 body[data-time=night]{--dawn:#2e6b71,#36777a 10%,#3f8381 17%,#3f7f79 23%,#3b746a 30%,#2d625c 40%,#32675d 46%,#30564f 54%,#213f36 62%,#264238 78%,#234435}
-body[data-time=evening]{--ink:#5a2412;--line:#d9441e;--sky:#ffd48a;--ground:#3c4020}
-body[data-time=night]{--ink:#fdf5dc;--line:#ffc861;--sky:#123c4c;--ground:#1d4d41}
+body[data-time=evening]{--top:#fedca0;--foot:#3c4020;--ink:#5a2412;--line:#d9441e;--sky:#ffd48a;--ground:#3c4020}
+body[data-time=night]{--top:#2e6a71;--foot:#234435;--ink:#fdf5dc;--line:#ffc861;--sky:#123c4c;--ground:#1d4d41}
 main{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;touch-action:pan-y;background:var(--sky);color:var(--ink);font-family:Hylia,Georgia,serif;transition:color 1.6s}
-canvas{position:absolute;inset:0;width:100%;height:100%}
+canvas{position:absolute;inset:0;width:100%;height:calc(100% + var(--tail,0px))}
+/* on phones the sky melts into the colour Safari paints behind the clock, and the meadow runs on below the bottom bar */
+@media(pointer:coarse){body{background:var(--top)}.low::after{content:'';position:absolute;inset:0 0 auto;height:72px;background:linear-gradient(var(--top),transparent);pointer-events:none}}
+@media(max-width:600px){body:not(.whole){background:var(--ground)}}
+.whole{overflow:hidden;overscroll-behavior:none}
+.whole main{overflow:visible;overflow:clip visible}
+.whole .low::before{content:'';position:absolute;inset:100% 0 auto;height:var(--tail);background:var(--foot)}
 section{position:relative;pointer-events:none}
 /* the page wakes gently: first its colours, then the valley, then the name, the line below it, and the invitation */
 .waking canvas,.waking h1,.waking section p,.waking section span{opacity:0}
@@ -45,7 +51,7 @@ section span{display:inline-block;white-space:nowrap}
 .card a{display:inline-block;padding:4px 0;font-size:18px;text-decoration-color:var(--brand)}
 .card .badge{display:block;width:max-content;padding:0;margin:14px 0 2px}
 .badge img{display:block;width:auto;height:40px}
-@media(max-width:600px){main section{margin-left:0!important;margin-right:0!important}.low section{padding-top:470px}}
+@media(max-width:600px){.low section{width:100%;box-sizing:border-box}section span{display:block}main section{margin-left:0!important;margin-right:0!important}.low section{padding-top:470px}}
 /* a tablet held upright has room for larger words */
 @media(min-width:700px) and (max-width:1100px) and (orientation:portrait){.low section{padding-bottom:72px}h1{font-size:72px}section p{font-size:25px}}
 /* a phone held sideways: everything stays on one short screen */
