@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Checks for sahilgangele.me. The page itself needs no packages and no build.",
+  "scripts": {
+    "behavior": "playwright test behavior",
+    "look": "node look.js",
+    "weight": "node weight.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "pixelmatch": "7.1.0",
+    "pngjs": "7.0.0"
+  }
+}

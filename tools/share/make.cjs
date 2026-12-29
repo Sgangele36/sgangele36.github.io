@@ -36,7 +36,9 @@ const FLOWER_PAGE = '<!DOCTYPE html><style>body{margin:0}canvas{display:block;wi
   }));
   await page.goto(home + '/');
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(4000); // long enough for any fade-in
+  // The scene fades in once its first picture is finished, which can take a while without a graphics card
+  await page.waitForFunction(() => document.body.classList.contains('awake'), null, {timeout: 60000});
+  await page.evaluate(async () => { await Promise.all(document.getAnimations().map(a => a.finished)); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
   const share = await page.screenshot({type: 'jpeg', quality: 84, timeout: 60000});
 
   // The Wealthfront flower from above, in the same evening light. iPhones round the corners themselves.

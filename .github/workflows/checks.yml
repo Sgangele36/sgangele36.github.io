@@ -1,0 +1,55 @@
+# Compares every pull request with the live page (main) before it can go live. See "Checks" in README.md.
+name: Checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+permissions:
+  contents: read
+  pull-requests: write # only to take the look-approved label off when new commits arrive
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Site checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: A new commit needs a new yes
+        if: github.event.action == 'synchronize'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/${{ github.event.pull_request.number }}/labels/look-approved" || true
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 2, persist-credentials: false}
+      - name: Get the live page to compare with
+        run: git worktree add "$RUNNER_TEMP/live" HEAD^1
+      - uses: actions/setup-node@v7
+        with: {node-version: 22, cache: npm, cache-dependency-path: tests/package-lock.json}
+      - run: npm ci && npx playwright install --with-deps --only-shell chromium
+        working-directory: tests
+      - name: Behavior, loading and turning
+        run: npx playwright test || true
+        working-directory: tests
+        env: {CI: 'true'}
+      - name: Pictures, before and after
+        run: node look.js "$RUNNER_TEMP/live" .. || true
+        working-directory: tests
+      - name: Weight, before and after
+        run: node weight.js "$RUNNER_TEMP/live" .. || true
+        working-directory: tests
+      - name: Link preview picture and home screen icon
+        if: hashFiles('tools/share/make.cjs') != ''
+        run: NODE_PATH="$PWD/tests/node_modules" node tools/share/make.cjs --check > tests/results/share.txt 2>&1 || echo STALE >> tests/results/share.txt; cat tests/results/share.txt
+      - name: Decide
+        id: decide
+        run: node report.js
+        working-directory: tests
+        env:
+          APPROVED: ${{ github.event.action != 'synchronize' && contains(github.event.pull_request.labels.*.name, 'look-approved') }}
+      - uses: actions/upload-artifact@v7
+        id: report
+        if: always()
+        with: {path: tests/results/report.html, archive: false, retention-days: 30}
+      - name: Link the report
+        if: always() && steps.report.outputs.artifact-url
+        run: echo "[See the pictures before and after](${{ steps.report.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
